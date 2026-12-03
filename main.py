@@ -39,9 +39,19 @@ class ExcuseText:
 
     @classmethod
     def gate_report(cls, text):
-        """Return (ok, length) for the 1-280 character gate."""
+        """Return (ok, length) for the 1-280 character gate.
+
+        Besides the length gate, the entry must be a single line with no
+        leading or trailing whitespace: entry.txt holds the excuse exactly,
+        so a stray newline or space would change what the judges read.
+        """
         length = len(text)
-        ok = GATE_MIN_CHARS <= length <= GATE_MAX_CHARS
+        ok = (
+            GATE_MIN_CHARS <= length <= GATE_MAX_CHARS
+            and "\n" not in text
+            and "\r" not in text
+            and text == text.strip()
+        )
         return ok, length
 
 
@@ -63,6 +73,14 @@ class EntryWriter:
         """Full path of the file this writer produces."""
         return os.path.join(self.output_dir, OUTPUT_FILENAME)
 
+    def verify_written(self, target, text):
+        """Read the file back and confirm it matches the text byte for byte."""
+        with open(target, "r", encoding="utf-8", newline="") as handle:
+            written = handle.read()
+        if written != text:
+            raise SystemExit("entry.txt does not match the validated text")
+        return len(written)
+
     def write(self, text):
         """Gate-check the text, then write it byte for byte, no newline added."""
         ok, length = ExcuseText.gate_report(text)
@@ -75,6 +93,7 @@ class EntryWriter:
         target = self.destination()
         with open(target, "w", encoding="utf-8", newline="") as handle:
             handle.write(text)
+        self.verify_written(target, text)
         return target, length
 
 
